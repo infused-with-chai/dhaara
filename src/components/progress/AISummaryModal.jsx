@@ -1,6 +1,6 @@
 import {
   Modal, Stack, Select, Button, Text, Group, Loader,
-  ScrollArea, Paper, Divider, Badge, SimpleGrid,
+  ScrollArea, Paper, Divider, Badge, SimpleGrid, Progress,
 } from '@mantine/core'
 import { useState, useEffect } from 'react'
 import { IconSparkles, IconUsers, IconCalendar } from '@tabler/icons-react'
@@ -67,6 +67,10 @@ export default function AISummaryModal({ opened, onClose, type, student, month: 
     const monthStr = `${monthLabel} ${year}`
 
     if (type === 'student') {
+      const sessionNotes = (student.records || [])
+        .filter((r) => r.notes)
+        .map((r) => r.notes)
+        .join('; ')
       return {
         name: student.name,
         month: monthStr,
@@ -74,7 +78,7 @@ export default function AISummaryModal({ opened, onClose, type, student, month: 
         footwork: student.avgFootwork,
         expressions: student.avgExpressions,
         postures: student.avgPostures,
-        notes: student.notes || null,
+        notes: sessionNotes || null,
       }
     }
 
@@ -152,30 +156,72 @@ export default function AISummaryModal({ opened, onClose, type, student, month: 
       <Stack gap="sm">
 
         {type === 'student' ? (
-          <Group justify="space-between" align="center" wrap="nowrap">
-            <Stack gap={2}>
-              <Text fw={600}>{student?.name}</Text>
-              <Text size="xs" c="dimmed">{monthLabel} {year}</Text>
-            </Stack>
-            <Group gap="xs">
-              {student && (
-                <Badge
-                  color={student.attendancePct >= 75 ? 'green' : student.attendancePct >= 50 ? 'orange' : 'red'}
-                  variant="light"
+          <Stack gap="sm">
+            <Group justify="space-between" align="center" wrap="nowrap">
+              <Stack gap={2}>
+                <Text fw={600}>{student?.name}</Text>
+                <Text size="xs" c="dimmed">{monthLabel} {year}</Text>
+              </Stack>
+              <Group gap="xs">
+                {student && (
+                  <Badge
+                    color={student.attendancePct >= 75 ? 'green' : student.attendancePct >= 50 ? 'orange' : 'red'}
+                    variant="light"
+                  >
+                    {student.attendancePct}%
+                  </Badge>
+                )}
+                <Button
+                  onClick={handleGenerate}
+                  loading={loading}
+                  leftSection={<IconSparkles size={14} />}
+                  size="sm"
                 >
-                  {student.attendancePct}%
-                </Badge>
-              )}
-              <Button
-                onClick={handleGenerate}
-                loading={loading}
-                leftSection={<IconSparkles size={14} />}
-                size="sm"
-              >
-                Generate
-              </Button>
+                  Generate
+                </Button>
+              </Group>
             </Group>
-          </Group>
+
+            {student && (
+              <Paper withBorder p="sm" radius="md" bg="gray.0">
+                <Stack gap="xs">
+                  <Text size="xs" fw={600} c="dimmed" tt="uppercase">Ratings this month</Text>
+                  {[
+                    { label: 'Footwork', value: student.avgFootwork },
+                    { label: 'Expressions', value: student.avgExpressions },
+                    { label: 'Postures', value: student.avgPostures },
+                  ].map(({ label, value }) => (
+                    <Stack key={label} gap={3}>
+                      <Group justify="space-between">
+                        <Text size="xs">{label}</Text>
+                        <Text size="xs" c="dimmed">{value != null ? `${value}/5` : 'N/A'}</Text>
+                      </Group>
+                      <Progress value={value != null ? (value / 5) * 100 : 0} size="xs" color="brand" radius="xl" />
+                    </Stack>
+                  ))}
+
+                  {(() => {
+                    const notes = (student.records || []).filter((r) => r.notes)
+                    if (!notes.length) return null
+                    return (
+                      <>
+                        <Divider mt={4} />
+                        <Text size="xs" fw={600} c="dimmed" tt="uppercase">Session comments</Text>
+                        {notes.map((r) => (
+                          <Group key={r.date} gap="xs" align="flex-start" wrap="nowrap">
+                            <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
+                              {new Date(r.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
+                            </Text>
+                            <Text size="xs">{r.notes}</Text>
+                          </Group>
+                        ))}
+                      </>
+                    )
+                  })()}
+                </Stack>
+              </Paper>
+            )}
+          </Stack>
         ) : (
           <>
             {/* Selectors */}
